@@ -131,6 +131,24 @@ enum Probe {
             check("⌥ で中心から", from: CGPoint(x: 600, y: 400), to: CGPoint(x: 700, y: 450), flags: .option, expect: CGRect(x: 500, y: 350, width: 200, height: 100))
             check("画面の端で止まる", from: CGPoint(x: 50, y: 60), to: CGPoint(x: -400, y: -300), flags: [], expect: CGRect(x: 0, y: 0, width: 50, height: 60))
 
+            // ショートカット（⌥⇧4）の指が残ったままドラッグしても、正方形・中心からにならない。離してから押し直せば効く。
+            func heldCheck(_ name: String, released: Bool, expect: CGRect) {
+                var outcome: SelectionOutcome?
+                let session = SelectionSession(frozen: [frozen], mode: .area, windows: [], hint: "") { outcome = $0 }
+                session.start(headless: true)
+                session.simulateHeldModifiers([.option, .shift])
+                if released { session.simulateModifiersChanged([]) }
+                session.simulateDrag(from: CGPoint(x: 300, y: 300), to: CGPoint(x: 500, y: 380), flags: [.option, .shift])
+                var rect = CGRect.null
+                if case .area(_, let r)? = outcome { rect = r }
+                let ok = rect == expect
+                if !ok { failures += 1 }
+                print("\(ok ? "OK" : "NG") \(name): rect=\(rect) 期待=\(expect)")
+                session.cancel()
+            }
+            heldCheck("ショートカットの ⌥⇧ を押したままのドラッグは普通の範囲", released: false, expect: CGRect(x: 300, y: 300, width: 200, height: 80))
+            heldCheck("一度離してから ⌥⇧ を押すと、中心から正方形", released: true, expect: CGRect(x: 100, y: 100, width: 400, height: 400))
+
             // 小さすぎるドラッグは確定しない。
             var tiny: SelectionOutcome?
             let tinySession = SelectionSession(frozen: [frozen], mode: .area, windows: [], hint: "") { tiny = $0 }

@@ -19,7 +19,7 @@ public struct KeyCombo: Codable, Equatable, Hashable, Sendable {
     /// 修飾キーが 1 つも無い組み合わせは、普通の入力を奪うので登録しない。
     public var hasModifier: Bool { command || option || control }
 
-    /// メニューや設定に出す表記（例: ⌃⇧4）。
+    /// メニューや設定に出す表記（例: ⌥⇧4）。
     public var displayString: String {
         var s = ""
         if control { s += "⌃" }

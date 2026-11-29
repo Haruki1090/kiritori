@@ -25,6 +25,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if ScreenCapturer.hasPermission {
             ScreenCapturer.shared.prewarm()
         }
+        debugAutoCapture()
+    }
+
+    /// 検証用（`KIRITORI_DEBUG_AUTOCAPTURE=<秒>`）。ショートカットを押したときと同じ入口から範囲選択を始め、指定の秒数で取り消す。
+    /// アプリを前面にしないまま始まるので、ショートカットから呼ばれたときの窓の状態を確かめられる。
+    private func debugAutoCapture() {
+        guard URLCommands.isVerifying,
+            let seconds = ProcessInfo.processInfo.environment["KIRITORI_DEBUG_AUTOCAPTURE"].flatMap(Double.init)
+        else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            MainActor.assumeIsolated { self?.perform(.captureArea) }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2 + seconds) {
+            MainActor.assumeIsolated { CaptureCoordinator.shared.cancel() }
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

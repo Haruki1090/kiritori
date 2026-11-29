@@ -44,6 +44,24 @@ final class SelectionSession {
     private var escapeToken: UInt32?
     private var finished = false
     fileprivate var spaceHeld = false
+    /// ショートカットを押したときから押しっぱなしの ⇧・⌥。
+    /// 一度離すまでは「正方形」「中心から」の指定として扱わない（⌥⇧4 を押した指が残っていても、普通の範囲になる）。
+    private var heldSinceStart: NSEvent.ModifierFlags = []
+
+    /// いま押されている修飾キーから、最初から押しっぱなしのものを除いたもの。離されたキーは、次からは普通に効く。
+    fileprivate func liveFlags(_ flags: NSEvent.ModifierFlags) -> NSEvent.ModifierFlags {
+        heldSinceStart.formIntersection(flags)
+        return flags.subtracting(heldSinceStart)
+    }
+
+    /// 検証用。ショートカットの修飾キーが押されたまま始まった状態を作る／離した状態にする。
+    func simulateHeldModifiers(_ flags: NSEvent.ModifierFlags) { heldSinceStart = flags }
+    func simulateModifiersChanged(_ flags: NSEvent.ModifierFlags) { _ = liveFlags(flags) }
+
+    /// 計測用：届いたマウス移動イベントの数。
+    fileprivate var movedEvents = 0
+    /// 計測用：画面の更新ごとの見張りで、カーソルの飾りを動かした回数。
+    fileprivate var polledUpdates = 0
 
     init(
         frozen: [FrozenScreen], mode: SelectionMode, windows: [WindowInfo], hint: String,
@@ -89,6 +107,7 @@ final class SelectionSession {
             for view in views { view.modeChanged(mode) }
             return
         }
+        heldSinceStart = NSEvent.modifierFlags.intersection([.shift, .option])
         let target = keyPanel ?? panels.first
         target?.makeKeyAndOrderFront(nil)
         if let view = target?.contentView { target?.makeFirstResponder(view) }
@@ -105,6 +124,22 @@ final class SelectionSession {
             self?.cancel()
         }
         applyDebugState()
+        logEventState(target)
+    }
+
+    /// 計測用（`KIRITORI_DEBUG_EVENTS=1`）。窓がキーを受ける状態か、マウスの動きが届いているかを標準エラーに出す。
+    private func logEventState(_ target: NSWindow?) {
+        guard ProcessInfo.processInfo.environment["KIRITORI_DEBUG_EVENTS"] != nil else { return }
+        let origin = NSEvent.mouseLocation
+        for delay in [0.0, 0.5, 1.5, 2.5] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak target] in
+                guard let self, !self.finished else { return }
+                let now = NSEvent.mouseLocation
+                let line = "selection-debug t=\(delay) appActive=\(NSApp.isActive) panelKey=\(target?.isKeyWindow ?? false) "
+                    + "movedEvents=\(self.movedEvents) polled=\(self.polledUpdates) pointerMoved=\(now != origin)\n"
+                FileHandle.standardError.write(Data(line.utf8))
+            }
+        }
     }
 
     /// 見た目の確認用。環境変数で、カーソル位置や選択範囲を置いた状態を作る（主画面の左下原点 pt）。
@@ -170,6 +205,7 @@ final class SelectionSession {
         keyMonitor = nil
         if let escapeToken { HotKeyCenter.shared.unregister(escapeToken) }
         escapeToken = nil
+        for view in views { view.stopFollowingPointer() }
         for panel in panels { panel.orderOut(nil) }
         panels.removeAll()
         views.removeAll()
@@ -322,7 +358,52 @@ private final class SelectionView: NSView {
 
     // MARK: マウス
 
+    /// 画面の更新ごとにポインタの位置を見て、十字とルーペを追従させる。
+    ///
+    /// マウス移動のイベントだけに頼らない。ショートカットで呼ばれたときはアプリが前面でないので、
+    /// 最初のクリックまで移動のイベントが届かないことがある（十字が付いてこない）。
+    private var pointerLink: CADisplayLink?
+    private var lastPointer: CGPoint?
+    private var pointerInside = false
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        stopFollowingPointer()
+        guard window != nil else { return }
+        let link = displayLink(target: self, selector: #selector(followPointer))
+        link.add(to: .main, forMode: .common)
+        pointerLink = link
+    }
+
+    func stopFollowingPointer() {
+        pointerLink?.invalidate()
+        pointerLink = nil
+    }
+
+    @objc private func followPointer() {
+        // 押しっぱなしだった修飾キーが離されたことを、マウスが動いていなくても拾う。
+        _ = session?.liveFlags(NSEvent.modifierFlags)
+        guard let window, window.isVisible, !isDragging else { return }
+        let p = convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
+        guard bounds.contains(p) else {
+            if pointerInside {
+                pointerInside = false
+                lastPointer = nil
+                clearHover()
+            }
+            return
+        }
+        // カーソルが入ってきた画面のパネルでキー入力を受ける。
+        if !pointerInside, !window.isKeyWindow { window.makeKey() }
+        pointerInside = true
+        guard p != lastPointer else { return }
+        lastPointer = p
+        session?.polledUpdates += 1
+        updateHover(at: p)
+    }
+
     override func mouseMoved(with event: NSEvent) {
+        session?.movedEvents += 1
         updateHover(at: convert(event.locationInWindow, from: nil))
     }
 
@@ -360,7 +441,7 @@ private final class SelectionView: NSView {
             anchor = start
         }
         lastDragPoint = p
-        selection = makeRect(from: start, to: p, flags: event.modifierFlags)
+        selection = makeRect(from: start, to: p, flags: session?.liveFlags(event.modifierFlags) ?? event.modifierFlags)
         updateCursorDecor(at: p)
         redraw()
     }

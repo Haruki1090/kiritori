@@ -21,15 +21,15 @@ enum HotKeyAction: String, CaseIterable {
         }
     }
 
-    /// 既定値。システムの ⌘⇧3/4/5 とぶつからないよう、⌘ を ⌃ に置き換えた並びにしている。
+    /// 既定値。どのアプリにいても効く操作は ⌥、アプリの中の操作は ⌘、と使い分ける（システムの ⌘⇧3/4/5 と同じ数字の並び）。
     var defaultCombo: KeyCombo {
         switch self {
-        case .captureFullscreen: return KeyCombo(keyCode: 20, shift: true, control: true)  // ⌃⇧3
-        case .captureArea: return KeyCombo(keyCode: 21, shift: true, control: true)  // ⌃⇧4
-        case .captureWindow: return KeyCombo(keyCode: 23, shift: true, control: true)  // ⌃⇧5
-        case .capturePreviousArea: return KeyCombo(keyCode: 22, shift: true, control: true)  // ⌃⇧6
-        case .captureText: return KeyCombo(keyCode: 19, shift: true, control: true)  // ⌃⇧2
-        case .openHistory: return KeyCombo(keyCode: 18, shift: true, control: true)  // ⌃⇧1
+        case .captureFullscreen: return KeyCombo(keyCode: 20, shift: true, option: true)  // ⌥⇧3
+        case .captureArea: return KeyCombo(keyCode: 21, shift: true, option: true)  // ⌥⇧4
+        case .captureWindow: return KeyCombo(keyCode: 23, shift: true, option: true)  // ⌥⇧5
+        case .capturePreviousArea: return KeyCombo(keyCode: 22, shift: true, option: true)  // ⌥⇧6
+        case .captureText: return KeyCombo(keyCode: 19, shift: true, option: true)  // ⌥⇧2
+        case .openHistory: return KeyCombo(keyCode: 18, shift: true, option: true)  // ⌥⇧1
         }
     }
 }
