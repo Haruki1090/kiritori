@@ -24,6 +24,8 @@ open ~/Applications/Kiritori.app
 
 `open ~/Applications/Kiritori.app` で起動すると、メニューバーにファインダー枠のアイコンが出る（Dock には出ない）。操作はショートカットか、このアイコンのメニューから行う。終了もこのメニューから。
 
+![起動して画面収録を許可する](docs/media/launch.gif)
+
 最初の撮影で画面収録の許可を求められるので、上の「ビルドと起動」のとおりにオンにして起動し直す。
 
 ### 2. 撮る
@@ -37,7 +39,17 @@ open ~/Applications/Kiritori.app
 | 文字を読み取る（OCR） | ⌥⇧2 |
 | 履歴を開く | ⌥⇧1 |
 
+![範囲を撮影](docs/media/capture-area.gif)
+
+![ウィンドウを撮影](docs/media/capture-window.gif)
+
+![全画面を撮影](docs/media/capture-fullscreen.gif)
+
+![前回と同じ範囲を撮影](docs/media/capture-previous.gif)
+
 キーを押すと画面がその瞬間で止まり、その上で範囲を選ぶ。開いているメニューやホバーの表示もそのまま撮れる。
+
+![開いているメニューごと撮る](docs/media/capture-frozen.gif)
 
 範囲を選んでいる間：
 
@@ -51,6 +63,8 @@ open ~/Applications/Kiritori.app
 | F | カーソルのある画面をそのまま撮る |
 | Esc・右クリック | やめる |
 
+![範囲を選んでいる間の ⇧・⌥・Space](docs/media/capture-modifiers.gif)
+
 ショートカットの ⌥⇧ を押したままドラッグを始めても、正方形や中心からにはならない。一度離してから押し直すと効く。
 
 撮ったものは既定でクリップボードに入り、画面の隅にサムネイルが出て、履歴に残る。
@@ -62,6 +76,12 @@ open ~/Applications/Kiritori.app
 - **キー**（カーソルを載せている間だけ効く）：⌘C コピー／⌘S 保存／⌘E 注釈／⌘P 固定表示／⌘W・Esc 閉じる
 - **スワイプ**：画面の端のほうへ 2 本指でスワイプすると閉じる
 - 何もしなければ、設定した秒数で自動的に閉じる。閉じても履歴には残っていて、メニューの「閉じたサムネイルを戻す」で出し直せる
+
+![サムネイルのボタン](docs/media/thumbnail-actions.gif)
+
+![サムネイルを他のアプリへドラッグ](docs/media/thumbnail-drag.gif)
+
+![スワイプで閉じて、閉じたサムネイルを戻す](docs/media/thumbnail-dismiss.gif)
 
 ### 4. 注釈・モザイク（エディタ）
 
@@ -79,9 +99,17 @@ open ~/Applications/Kiritori.app
 | O | 楕円 | C | 切り抜き（Return で確定、Esc で取り消し） |
 | P | ペン | H | 蛍光ペン |
 
+![矢印・四角・文字・番号を描く](docs/media/editor-draw.gif)
+
+![線・楕円・塗り四角・ペン・蛍光ペン](docs/media/editor-shapes.gif)
+
+![モザイク・ぼかし・スポットライト](docs/media/editor-redact.gif)
+
 - **描く**：道具を選んでドラッグ。⇧ で 45° 刻み・正方形・正円、⌥ で中心から。道具はそのままなので続けて描ける
 - **直す**：描いたものをクリックして選び、ドラッグで移動、ハンドルで変形。色・太さ・矢印の形・文字の大きさ・モザイクの粗さは、選んだ状態でバーから変える。選択が無いときに変えると、次に描くときの既定値になる
 - **文字**：クリックした場所に入力する。Return は改行、Esc か欄の外のクリックで確定。ダブルクリックで打ち直せる
+
+![選んで動かす・変形する・色を変える](docs/media/editor-adjust.gif)
 
 | キー | 動き |
 | --- | --- |
@@ -97,9 +125,15 @@ open ~/Applications/Kiritori.app
 | ⌘Return | 完了（保存してコピーして閉じる） |
 | ⌘W | 保存して閉じる |
 
+![切り抜き](docs/media/editor-crop.gif)
+
 バーの右端の取っ手をドラッグすると、焼き込んだ画像を他のアプリへ渡せる。
 
+![取っ手でドラッグして渡し、完了で閉じる](docs/media/editor-share.gif)
+
 撮ったままの原本は残り、注釈は別に保存される。あとで開き直して、動かす・消す・モザイクを外す、ができる。
+
+![開き直してモザイクを外す](docs/media/editor-reopen.gif)
 
 ### 5. 固定表示（画像を最前面に浮かべる）
 
@@ -112,6 +146,10 @@ open ~/Applications/Kiritori.app
 - **ロック**するとクリックが下のウィンドウへ通る（上に浮かべたまま下を操作できる）。解除はメニューバーの「固定表示のロックを解除」から
 - 注釈を保存し直すと、固定表示の絵も新しいものに替わる
 
+![固定表示の移動・拡大・不透明度](docs/media/pin.gif)
+
+![固定表示のロック](docs/media/pin-lock.gif)
+
 ### 6. 履歴
 
 ⌥⇧1 かメニューの「履歴」で開く。撮ったものが日付ごとに並ぶ。
@@ -120,6 +158,8 @@ open ~/Applications/Kiritori.app
 - **絞り込み**：種類（範囲・ウィンドウ・全画面・取り込み）とお気に入り
 - **右の欄**：名前とタグの編集、画像の確認
 - ドラッグで他のアプリへ渡せる
+
+![検索と絞り込み](docs/media/history-search.gif)
 
 | キー | 動き |
 | --- | --- |
@@ -131,11 +171,15 @@ open ~/Applications/Kiritori.app
 | ⌘Z | 消したものを戻す |
 | ⌘A | 全部選ぶ（⌘クリックで個別に追加） |
 
+![選ぶ・お気に入り・消す・戻す](docs/media/history-browse.gif)
+
 設定した日数を過ぎたものは、次に起動したときに整理される。お気に入りは消えない。
 
 ### 7. 文字を読み取る（OCR）
 
 ⌥⇧2 で範囲を選ぶと、その中の文字（日本語・英語）がクリップボードに入る。画像は残さない。
+
+![文字を読み取って貼る](docs/media/ocr.gif)
 
 ### 8. 設定
 
@@ -148,11 +192,15 @@ open ~/Applications/Kiritori.app
 - **保存**：書き出し先と形式（PNG／JPEG）、履歴を残す日数、ライブラリの場所
 - **起動**：ログイン時に起動する
 
+![設定](docs/media/settings.gif)
+
 ショートカットは、どのアプリにいても効く操作を ⌥、アプリの中の操作（コピー・保存・注釈など）を ⌘ にそろえている。⌥⇧数字 で記号を打つ配列では、その記号が打てなくなるので、困る場合はここで変える。システムの ⌘⇧3／4／5 を使いたい場合は、システム設定 → キーボード → キーボードショートカット → スクリーンショット で先にシステム側を外す。
 
 ### 9. メニューバーのメニュー
 
 撮影の 4 種、文字を読み取る、クリップボードの画像に注釈、画像を固定表示…、履歴、閉じたサムネイルを戻す、設定…、終了。固定表示が出ている間は「ロックを解除」「すべて閉じる」も出る。
+
+![メニューバーのメニュー](docs/media/menubar-menu.gif)
 
 ## 知っておくこと
 
@@ -224,3 +272,13 @@ BIN="$(swift build --show-bin-path)/Kiritori"
 ```
 
 どの命令も、NG が 1 つでもあるか、知らない名前なら 0 以外で終わる。`--probe` の命令は `Sources/Kiritori/App/Probe.swift` と各機能の `…Probe.swift` にある。`KIRITORI_DATA_ROOT=<フォルダ>` を付けると、本物のライブラリに触らない。構成と決まりごとは `docs/CONTRACT.md`。
+
+### 使い方の GIF
+
+`docs/media/*.gif` は、`docs/media/src/` のコード（Canvas）で描いた架空の画面。共通の部品は `kit.js`、1 本ずつの動きは `clips/<名前>.js`。直したら書き出し直す。Google Chrome と ffmpeg（`brew install ffmpeg`）が要る。
+
+```sh
+uv run --with playwright --with pillow python docs/media/src/render.py                  # 全部
+uv run --with playwright --with pillow python docs/media/src/render.py editor-draw      # 1 本だけ
+uv run --with playwright --with pillow python docs/media/src/render.py ocr --stills 1,3,5   # 静止画の一覧を docs/media/src/out/ に
+```
