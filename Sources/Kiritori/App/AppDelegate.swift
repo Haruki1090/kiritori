@@ -81,6 +81,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add("範囲を撮影", #selector(captureArea), hotKey: .captureArea, symbol: "rectangle.dashed")
         add("ウィンドウを撮影", #selector(captureWindow), hotKey: .captureWindow, symbol: "macwindow")
         add("全画面を撮影", #selector(captureFullscreen), hotKey: .captureFullscreen, symbol: "display")
+        add("スクロールキャプチャ", #selector(captureScrolling), hotKey: .captureScrolling, symbol: "arrow.up.and.down.text.horizontal")
         add("前回と同じ範囲を撮影", #selector(capturePrevious), hotKey: .capturePreviousArea, symbol: "arrow.counterclockwise")
         menu.addItem(.separator())
         add("文字を読み取る（OCR）", #selector(captureText), hotKey: .captureText, symbol: "text.viewfinder")
@@ -128,6 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .captureWindow: captureWindow()
         case .captureFullscreen: captureFullscreen()
         case .capturePreviousArea: capturePrevious()
+        case .captureScrolling: captureScrolling()
         case .captureText: captureText()
         case .openHistory: openHistory()
         }
@@ -139,6 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func captureWindow() { CaptureCoordinator.shared.captureInteractive(.window) }
     @objc private func captureFullscreen() { CaptureCoordinator.shared.captureFullscreen() }
     @objc private func capturePrevious() { CaptureCoordinator.shared.capturePreviousArea() }
+    @objc private func captureScrolling() { CaptureCoordinator.shared.captureScrolling() }
     @objc private func captureText() { CaptureCoordinator.shared.captureInteractive(.area, purpose: .text) }
     @objc private func annotateClipboard() { URLCommands.openFromClipboard() }
     @objc private func pinFile() { URLCommands.pin(fileURL: nil) }

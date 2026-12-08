@@ -125,6 +125,31 @@ final class ScreenCapturer {
         }
     }
 
+    /// 画面の一部だけをピクセル等倍で撮る。`rect` はその画面の左上を原点にした pt。
+    func captureRegion(_ screen: NSScreen, rect: CGRect) async throws -> CGImage {
+        let display = try await scDisplay(screen.displayID)
+        let excluding = await excludedWindows()
+        let filter = SCContentFilter(display: display, excludingWindows: excluding)
+        let config = SCStreamConfiguration()
+        let scale = screen.backingScaleFactor
+        config.sourceRect = rect
+        config.width = Int((rect.width * scale).rounded())
+        config.height = Int((rect.height * scale).rounded())
+        config.showsCursor = false
+        config.captureResolution = .best
+        config.scalesToFit = false
+        do {
+            return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+        } catch {
+            // 持っていた SCDisplay が古い場合に備えて、取り直して 1 回だけやり直す。
+            lock.withLock { displays.removeAll() }
+            let fresh = try await scDisplay(screen.displayID)
+            // 操作パネルが範囲に重なることがあるので、やり直しでも写さない窓は外す。
+            let retryFilter = SCContentFilter(display: fresh, excludingWindows: excluding)
+            return try await SCScreenshotManager.captureImage(contentFilter: retryFilter, configuration: config)
+        }
+    }
+
     /// 全部の画面を同時に撮る。
     func captureAllDisplays() async throws -> [(screen: NSScreen, image: CGImage)] {
         let screens = NSScreen.screens

@@ -7,6 +7,7 @@ enum HotKeyAction: String, CaseIterable {
     case captureWindow
     case captureFullscreen
     case capturePreviousArea
+    case captureScrolling
     case captureText
     case openHistory
 
@@ -16,6 +17,7 @@ enum HotKeyAction: String, CaseIterable {
         case .captureWindow: return "ウィンドウを撮影"
         case .captureFullscreen: return "全画面を撮影"
         case .capturePreviousArea: return "前回と同じ範囲を撮影"
+        case .captureScrolling: return "スクロールキャプチャ"
         case .captureText: return "文字を読み取る（OCR）"
         case .openHistory: return "履歴を開く"
         }
@@ -28,6 +30,7 @@ enum HotKeyAction: String, CaseIterable {
         case .captureArea: return KeyCombo(keyCode: 21, shift: true, option: true)  // ⌥⇧4
         case .captureWindow: return KeyCombo(keyCode: 23, shift: true, option: true)  // ⌥⇧5
         case .capturePreviousArea: return KeyCombo(keyCode: 22, shift: true, option: true)  // ⌥⇧6
+        case .captureScrolling: return KeyCombo(keyCode: 26, shift: true, option: true)  // ⌥⇧7
         case .captureText: return KeyCombo(keyCode: 19, shift: true, option: true)  // ⌥⇧2
         case .openHistory: return KeyCombo(keyCode: 18, shift: true, option: true)  // ⌥⇧1
         }

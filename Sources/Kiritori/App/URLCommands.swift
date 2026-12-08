@@ -7,6 +7,7 @@ import KiritoriCore
 ///     kiritori://capture-window[?action=]
 ///     kiritori://capture-fullscreen[?display=&action=]
 ///     kiritori://capture-previous-area[?action=]
+///     kiritori://capture-scrolling[?action=]                            範囲を選び、スクロールしながら撮る
 ///     kiritori://capture-text
 ///     kiritori://open-annotate[?filepath=]
 ///     kiritori://open-from-clipboard
@@ -55,6 +56,8 @@ enum URLCommands {
             CaptureCoordinator.shared.captureFullscreen(displayID: displayID, action: action)
         case "capture-previous-area":
             CaptureCoordinator.shared.capturePreviousArea(action: action)
+        case "capture-scrolling":
+            CaptureCoordinator.shared.captureScrolling(action: action)
         case "capture-text":
             CaptureCoordinator.shared.captureInteractive(.area, purpose: .text)
         case "open-annotate":

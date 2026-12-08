@@ -177,7 +177,7 @@ enum HistoryFilter {
 
 /// 種類の絞り込みの選択肢。
 enum HistoryKindFilter: String, CaseIterable, Identifiable {
-    case all, area, window, fullscreen, imported
+    case all, area, window, fullscreen, scrolling, imported
 
     var id: String { rawValue }
 
@@ -187,6 +187,7 @@ enum HistoryKindFilter: String, CaseIterable, Identifiable {
         case .area: return "範囲"
         case .window: return "ウィンドウ"
         case .fullscreen: return "全画面"
+        case .scrolling: return "スクロール"
         case .imported: return "取り込み"
         }
     }
@@ -197,6 +198,7 @@ enum HistoryKindFilter: String, CaseIterable, Identifiable {
         case .area: return .area
         case .window: return .window
         case .fullscreen: return .fullscreen
+        case .scrolling: return .scrolling
         case .imported: return .imported
         }
     }
@@ -208,6 +210,7 @@ extension CaptureKind {
         case .area: return "範囲"
         case .window: return "ウィンドウ"
         case .fullscreen: return "全画面"
+        case .scrolling: return "スクロール"
         case .imported: return "取り込み"
         }
     }

@@ -14,6 +14,8 @@ enum CapturePurpose {
     case screenshot(PostCaptureAction?)
     /// 選んだ範囲の文字を読んでクリップボードへ入れる。
     case text
+    /// 選んだ範囲をスクロールしながら撮り、縦に長い 1 枚にする。
+    case scrolling(PostCaptureAction?)
 }
 
 /// 撮影の進行役。ショートカット・メニュー・URL スキームのどこから来ても、ここを通る。
@@ -23,6 +25,7 @@ final class CaptureCoordinator {
 
     private var session: SelectionSession?
     private var starting = false
+    private var scrolling: ScrollingCaptureSession?
 
     // MARK: 入口
 
@@ -30,6 +33,11 @@ final class CaptureCoordinator {
     func captureInteractive(_ mode: SelectionMode, purpose: CapturePurpose = .screenshot(nil)) {
         if let session {
             session.cancel()
+            return
+        }
+        // スクロールキャプチャの間は、範囲選択の幕を出さない（撮っている絵に写り込む）。
+        guard scrolling == nil else {
+            NSSound.beep()
             return
         }
         guard !starting, ensurePermission() else { return }
@@ -45,9 +53,12 @@ final class CaptureCoordinator {
                 let t1 = Perf.now()
                 let frozen = shots.map { FrozenScreen(screen: $0.screen, image: $0.image) }
                 let hint: String
-                if case .text = purpose {
+                switch purpose {
+                case .text:
                     hint = "文字を読み取る範囲をドラッグ　·　Esc でやめる"
-                } else {
+                case .scrolling:
+                    hint = "スクロールして撮る範囲をドラッグ　·　Esc でやめる"
+                case .screenshot:
                     hint = "ドラッグで範囲を選ぶ　·　Space でウィンドウ　·　F で全画面　·　Esc でやめる"
                 }
                 let session = SelectionSession(frozen: frozen, mode: mode, windows: windows, hint: hint) {
@@ -62,6 +73,15 @@ final class CaptureCoordinator {
                 report(error)
             }
         }
+    }
+
+    /// 範囲を選んで、スクロールしながら撮る。撮っている間にもう一度呼ぶと、そこまでで仕上げる。
+    func captureScrolling(action: PostCaptureAction? = nil) {
+        if let scrolling {
+            scrolling.finish()
+            return
+        }
+        captureInteractive(.area, purpose: .scrolling(action))
     }
 
     /// カーソルのある画面（または指定の画面）をそのまま撮る。
@@ -122,14 +142,19 @@ final class CaptureCoordinator {
         }
     }
 
-    /// 進行中の範囲選択を取り消す。
+    /// 進行中の範囲選択・スクロールキャプチャを取り消す。
     func cancel() {
         session?.cancel()
+        scrolling?.cancel()
     }
 
     // MARK: 選択のあと
 
     private func handle(_ outcome: SelectionOutcome, purpose: CapturePurpose, frontApp: String?) {
+        if case .scrolling(let action) = purpose {
+            startScrolling(outcome, action: action, frontApp: frontApp)
+            return
+        }
         switch outcome {
         case .cancelled:
             break
@@ -168,9 +193,49 @@ final class CaptureCoordinator {
         }
     }
 
+    /// 選ばれた範囲で、スクロールキャプチャを始める。「前回の範囲」は書き換えない。
+    private func startScrolling(_ outcome: SelectionOutcome, action: PostCaptureAction?, frontApp: String?) {
+        let screen: NSScreen
+        let rect: CGRect
+        switch outcome {
+        case .cancelled:
+            return
+        case .area(let frozen, let selected):
+            screen = frozen.screen
+            rect = selected
+        case .fullscreen(let frozen):
+            screen = frozen.screen
+            rect = CGRect(origin: .zero, size: frozen.screen.frame.size)
+        case .window(let info, let frozen):
+            screen = frozen.screen
+            let origin = frozen.screen.cgFrame.origin
+            rect = info.frame.offsetBy(dx: -origin.x, dy: -origin.y)
+        }
+        let session = ScrollingCaptureSession(screen: screen, rect: rect, action: action)
+        scrolling = session
+        session.start { [weak self] outcome in
+            guard let self else { return }
+            self.scrolling = nil
+            switch outcome {
+            case .cancelled:
+                break
+            case .finished(let image, let scale, let action, let stoppedEarly):
+                self.deliver(
+                    CaptureResult(image: image, scale: scale, kind: .scrolling, appName: frontApp),
+                    purpose: .scrolling(action))
+                // 通知は 1 つしか出ない。先に出すと「コピーしました」に置き換わるので、渡したあとに出す。
+                if stoppedEarly {
+                    Toast.show("途中から繋げられなかったので、そこまでで止めました", symbol: "exclamationmark.triangle.fill", seconds: 3)
+                }
+            case .failed(let error):
+                self.report(error)
+            }
+        }
+    }
+
     private func deliver(_ result: CaptureResult, purpose: CapturePurpose) {
         switch purpose {
-        case .screenshot(let action):
+        case .screenshot(let action), .scrolling(let action):
             CapturePipeline.shared.process(result, action: action)
         case .text:
             Task { @MainActor in
