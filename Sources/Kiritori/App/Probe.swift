@@ -7,6 +7,7 @@ import KiritoriCore
 ///     Kiritori --probe rect <x> <y> <w> <h> <出力.png>    主画面の左上原点 pt の矩形を撮る
 ///     Kiritori --probe windows                            ウィンドウの一覧を出す
 ///     Kiritori --probe window <出力.png>                  いちばん手前のウィンドウを撮る
+///     Kiritori --probe scroll-stitch <出力.png>           合成した縦長のページを窓に切り分け、繋いで正解と比べる
 enum Probe {
     static func run(_ args: [String]) {
         Task { @MainActor in
@@ -462,6 +463,12 @@ enum Probe {
             one.draw(center, in: CGRect(x: 0, y: 0, width: 1, height: 1))
             let px = one.data!.bindMemory(to: UInt8.self, capacity: 4)
             print("contentsRect y=0..0.25 shows: r=\(px[0]) g=\(px[1]) b=\(px[2])  → \(px[0] > px[2] ? "画像の上（y は上が原点）" : "画像の下（y は下が原点）")")
+        case "scroll-stitch":
+            guard args.count > 1 else {
+                print("usage: --probe scroll-stitch <出力.png>")
+                exit(2)
+            }
+            try scrollStitch(to: URL(fileURLWithPath: args[1]))
         default:
             // 各機能が持つ検証用の命令。
             if try await EditorProbe.run(args) { return }
@@ -471,5 +478,154 @@ enum Probe {
             print("知らない命令: \(args.first ?? "")\nusage: --probe display|rect|windows|window|contents-rect …")
             exit(2)
         }
+    }
+
+    /// 固定ヘッダ付きの縦長のページを文字で描き、画面を撮るときと同じように窓で切り出して繋ぎ、正解と比べる。画面には何も出さない。
+    private static func scrollStitch(to out: URL) throws {
+        let width = 1600
+        let frameHeight = 2000
+        let headerHeight = 120
+        let bodyHeight = 7777
+        let window = frameHeight - headerHeight
+        let step = Int(Double(frameHeight) * 0.6)
+
+        /// `draw` には左下が原点の座標で描く。
+        func render(_ w: Int, _ h: Int, _ background: NSColor, _ draw: () -> Void) throws -> CGImage {
+            guard
+                let ctx = CGContext(
+                    data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                    space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { throw CaptureError.failed("context") }
+            ctx.setFillColor(background.cgColor)
+            ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+            draw()
+            NSGraphicsContext.restoreGraphicsState()
+            guard let image = ctx.makeImage() else { throw CaptureError.failed("image") }
+            return image
+        }
+        func text(_ string: String, _ x: CGFloat, _ y: CGFloat, size: CGFloat = 28, color: NSColor = .black) {
+            (string as NSString).draw(
+                at: CGPoint(x: x, y: y),
+                withAttributes: [.font: NSFont.systemFont(ofSize: size), .foregroundColor: color])
+        }
+
+        let words = ["撮影", "範囲", "履歴", "注釈", "矢印", "保存", "共有", "検索", "設定", "固定表示", "画面", "文字"]
+        let header = try render(width, headerHeight, NSColor(srgbRed: 0.12, green: 0.2, blue: 0.35, alpha: 1)) {
+            text("固定ヘッダ — Kiritori スクロールキャプチャの確認", 48, 38, size: 40, color: .white)
+        }
+        let body = try render(width, bodyHeight, .white) {
+            var top = 20
+            var line = 1
+            while top + 44 <= bodyHeight {
+                let sentence = (0..<(4 + line * 7 % 9)).map { words[(line * 5 + $0 * (line % 7 + 1)) % words.count] }
+                text(String(format: "%04d  ", line) + sentence.joined(separator: "・"), 48, CGFloat(bodyHeight - top - 40))
+                // 段落の切れ目（余白）も混ぜる。
+                top += line % 8 == 0 ? 120 : 48
+                line += 1
+            }
+        }
+        /// ヘッダの下に、本文の `offset` 行目から `rows` 行を置いた画像。
+        func compose(offset: Int, rows: Int) throws -> CGImage {
+            guard let part = body.cropping(to: CGRect(x: 0, y: offset, width: width, height: rows)) else {
+                throw CaptureError.failed("crop")
+            }
+            return try render(width, headerHeight + rows, .white) {
+                guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+                ctx.draw(header, in: CGRect(x: 0, y: rows, width: width, height: headerHeight))
+                ctx.draw(part, in: CGRect(x: 0, y: 0, width: width, height: rows))
+            }
+        }
+
+        /// 画面の同じ位置の数行を塗り替える（ホバーのような変化）。画素の完全一致が無くなるので、段 2 を通る。
+        func tinted(_ image: CGImage) throws -> CGImage {
+            var bytes = try rgba(image)
+            for y in (headerHeight + 100)..<(headerHeight + 116) {
+                for x in 0..<(image.width / 2) {
+                    let i = (y * image.width + x) * 4
+                    bytes[i] = 200
+                    bytes[i + 1] = 40
+                    bytes[i + 2] = 40
+                }
+            }
+            guard
+                let provider = CGDataProvider(data: Data(bytes) as CFData),
+                let result = CGImage(
+                    width: image.width, height: image.height, bitsPerComponent: 8, bitsPerPixel: 32,
+                    bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                    bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                    provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+            else { throw CaptureError.failed("image") }
+            return result
+        }
+
+        var offsets = Array(stride(from: 0, to: bodyHeight - window, by: step))
+        offsets.append(bodyHeight - window)  // 最後は半端なずれ
+
+        /// 全部のフレームを繋ぎ、1 枚ごとの段と時間を出す。ずれが全部正しかったかも返す。
+        func stitch(_ label: String, perturb: Bool) throws -> (stitcher: ScrollStitcher, shiftsOK: Bool) {
+            let stitcher = ScrollStitcher()
+            var times: [Double] = []
+            var shiftsOK = true
+            for (index, offset) in offsets.enumerated() {
+                var frame = try compose(offset: offset, rows: window)
+                if perturb, index > 0 { frame = try tinted(frame) }
+                let t = Perf.now()
+                let result = stitcher.add(frame, expectedShift: index == 0 ? nil : step)
+                let ms = (Perf.now() - t) * 1000
+                let stage: String
+                switch stitcher.lastStage {
+                case .exact: stage = "段1"
+                case .approximate: stage = "段2"
+                case nil: stage = "-"
+                }
+                print(String(format: "%@ frame %d offset=%d: %@  %@  %.1f ms", label, index + 1, offset, "\(result)", stage, ms))
+                if index > 0 {
+                    times.append(ms)
+                    if result != .appended(rows: offset - offsets[index - 1]) { shiftsOK = false }
+                }
+            }
+            print(String(
+                format: "%@ add (%dx%d、2 枚目以降): 平均 %.1f ms / 最大 %.1f ms  ずれ: %@", label, width, frameHeight,
+                times.reduce(0, +) / Double(times.count), times.max() ?? 0, shiftsOK ? "すべて正しい" : "誤りあり"))
+            return (stitcher, shiftsOK)
+        }
+
+        let (stitcher, exactOK) = try stitch("[完全一致]", perturb: false)
+        guard let stitched = stitcher.makeImage() else { throw CaptureError.failed("makeImage") }
+        let truth = try compose(offset: 0, rows: bodyHeight)
+        try FileManager.default.createDirectory(
+            at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try ImageCodec.write(stitched, to: out)
+
+        func rgba(_ image: CGImage) throws -> [UInt8] {
+            var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+            let ok = bytes.withUnsafeMutableBytes { raw -> Bool in
+                guard
+                    let ctx = CGContext(
+                        data: raw.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
+                        bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+                else { return false }
+                ctx.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+                return true
+            }
+            guard ok else { throw CaptureError.failed("context") }
+            return bytes
+        }
+        let a = try rgba(stitched)
+        let b = try rgba(truth)
+        let rowBytes = width * 4
+        let matched = (0..<min(stitched.height, truth.height)).filter {
+            a[($0 * rowBytes)..<(($0 + 1) * rowBytes)] == b[($0 * rowBytes)..<(($0 + 1) * rowBytes)]
+        }.count
+        let total = max(stitched.height, truth.height)
+        print("size: \(stitched.width)x\(stitched.height)  正解: \(truth.width)x\(truth.height)")
+        print(String(format: "一致した行: %d / %d (%.2f%%)", matched, total, Double(matched) / Double(total) * 100))
+        print("出力: \(out.path)")
+        let approximate = try stitch("[一部の行を変えた]", perturb: true)
+        if matched != total || !exactOK || !approximate.shiftsOK { exit(1) }
     }
 }

@@ -7,6 +7,8 @@ public enum CaptureKind: String, Codable, CaseIterable, Sendable {
     case window
     case fullscreen
     case imported
+    /// スクロールしながら撮って縦に繋いだもの。
+    case scrolling
 }
 
 /// 撮影 1 回の結果。撮影側からライブラリ・後処理へ渡す。
